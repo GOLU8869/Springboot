@@ -205,6 +205,8 @@ public class Developer {
         return city;
     }
 
+    public void replaceSkills(List<Skill> skills) { this.skills = skills == null ? new ArrayList<>() : new ArrayList<>(skills); }
+
     public void setCity(String city) {
         this.city = city;
     }

@@ -1,96 +1,15 @@
 package com.devconnect.DevConnect.service.Impl;
-
-import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
-import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
-import com.devconnect.DevConnect.model.Developer;
-import com.devconnect.DevConnect.repository.DeveloperRepository;
-import com.devconnect.DevConnect.service.DeveloperService;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.transaction.Transactional;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-
-@Service
+import com.devconnect.DevConnect.dto.developer.*; import com.devconnect.DevConnect.model.*; import com.devconnect.DevConnect.repository.*; import com.devconnect.DevConnect.service.DeveloperService;
+import org.springframework.stereotype.Service; import org.springframework.transaction.annotation.Transactional; import java.util.*;
+@Service @Transactional
 public class DeveloperServiceImpl implements DeveloperService {
-
-    private final DeveloperRepository developerRepository;
-
-    DeveloperServiceImpl(DeveloperRepository developerRepository) {
-        this.developerRepository = developerRepository;
-    }
-
-
-    @Override
-    @Transactional
-    public List<Developer> getAllDevelopers() {
-        List<Developer> allDevelopers = developerRepository.findAll();
-
-        for(Developer developer : allDevelopers) {
-            System.out.println(developer.getSkills());
-        }
-
-        return allDevelopers;
-
-    }
-
-    @Override
-    @Transactional
-    public DeveloperResponseDTO getDeveloperByID(Long developerId) {
-        try {
-            Developer developer = developerRepository.getReferenceById(developerId);
-
-            System.out.println(developer.getSkills().size());
-
-            return DeveloperResponseDTO.from(developer);
-        } catch (EntityNotFoundException e) {
-            e.printStackTrace();
-
-            return null;
-        }
-    }
-
-    @Override
-    public List<Developer> getDevelopersBySkill(String skill) {
-        List<Developer> developersWithSkill = developerRepository.findDevelopersBySkill(skill);
-
-        return developersWithSkill;
-    }
-
-    @Override
-    public DeveloperResponseDTO addDeveloper(CreateDeveloperRequestDTO requestDTO) {
-        //Duplicate Check
-        if(developerRepository.findByEmailOrPhoneNumber(requestDTO.getEmail(),
-                requestDTO.getPhoneNumber()).isPresent() ) {
-            return null;
-        }
-
-        Developer newDeveloper = new Developer();
-        newDeveloper.setName(requestDTO.getName());
-        newDeveloper.setEmail(requestDTO.getEmail());
-        newDeveloper.setPhoneNumber(requestDTO.getPhoneNumber());
-        newDeveloper.setBio(requestDTO.getBio());
-        newDeveloper.setYearsOfExperience(requestDTO.getYearsOfExperience());
-
-
-        Developer savedDeveloper = developerRepository.save(newDeveloper);
-
-        return DeveloperResponseDTO.from(savedDeveloper);
-
-    }
-
-    @Override
-    public Developer replaceDeveloper(Long developerId, Developer newDeveloper) {
-        return null;
-    }
-
-    @Override
-    public Developer updateDeveloper(Long developerId, Map<String, Object> updatedValues) {
-        return null;
-    }
+ private final DeveloperRepository developers; private final SkillRepository skills;
+ public DeveloperServiceImpl(DeveloperRepository d,SkillRepository s){developers=d;skills=s;}
+ public List<DeveloperResponseDTO> getAllDevelopers(){return developers.findAll().stream().map(DeveloperResponseDTO::from).toList();}
+ public DeveloperResponseDTO getDeveloperByID(Long id){return developers.findById(id).map(DeveloperResponseDTO::from).orElse(null);}
+ public List<DeveloperResponseDTO> getDevelopersBySkill(String skill){return developers.findDevelopersBySkill(skill).stream().map(DeveloperResponseDTO::from).toList();}
+ public DeveloperResponseDTO addDeveloper(CreateDeveloperRequestDTO r){if(developers.findByEmailOrPhoneNumber(r.getEmail(),r.getPhoneNumber()).isPresent())return null; Developer d=new Developer();d.setName(r.getName());d.setEmail(r.getEmail());d.setPhoneNumber(r.getPhoneNumber());d.setBio(r.getBio());d.setYearsOfExperience(r.getYearsOfExperience());d.setGithubInURL(r.getGitHubUrl());d.setLinkedInURL(r.getLinkedInUrl());return DeveloperResponseDTO.from(developers.save(d));}
+ public DeveloperResponseDTO replaceDeveloper(Long id,UpdateDeveloperRequestDTO r){Developer d=developers.findById(id).orElse(null);if(d==null)return null;if(duplicate(r.getEmail(),r.getPhoneNumber(),id))throw new IllegalArgumentException("Email or phone already exists");d.setName(r.getName());d.setEmail(r.getEmail());d.setPhoneNumber(r.getPhoneNumber());d.setBio(r.getBio());d.setCity(r.getCity());d.setYearsOfExperience(r.getYearsOfExperience());d.setGithubInURL(r.getGithubUrl());d.setLinkedInURL(r.getLinkedInUrl());d.replaceSkills(r.getSkillIds()==null?new ArrayList<>():skills.findAllById(r.getSkillIds()));return DeveloperResponseDTO.from(developers.save(d));}
+ public DeveloperResponseDTO updateDeveloper(Long id,Map<String,Object> v){Developer d=developers.findById(id).orElse(null);if(d==null)return null; if(v.containsKey("name")&&v.get("name")!=null)d.setName((String)v.get("name"));if(v.containsKey("email")&&v.get("email")!=null){String x=(String)v.get("email");if(duplicate(x,d.getPhoneNumber(),id))throw new IllegalArgumentException("Email already exists");d.setEmail(x);}if(v.containsKey("phoneNumber")&&v.get("phoneNumber")!=null){String x=(String)v.get("phoneNumber");if(duplicate(d.getEmail(),x,id))throw new IllegalArgumentException("Phone already exists");d.setPhoneNumber(x);}if(v.containsKey("bio")&&v.get("bio")!=null)d.setBio((String)v.get("bio"));if(v.containsKey("city")&&v.get("city")!=null)d.setCity((String)v.get("city"));if(v.containsKey("githubUrl")&&v.get("githubUrl")!=null)d.setGithubInURL((String)v.get("githubUrl"));if(v.containsKey("linkedInUrl")&&v.get("linkedInUrl")!=null)d.setLinkedInURL((String)v.get("linkedInUrl"));if(v.containsKey("yearsOfExperience")&&v.get("yearsOfExperience")!=null)d.setYearsOfExperience(((Number)v.get("yearsOfExperience")).doubleValue());if(v.containsKey("skillIds")&&v.get("skillIds")!=null){List<Long> ids=((List<?>)v.get("skillIds")).stream().map(x->((Number)x).longValue()).toList();d.replaceSkills(skills.findAllById(ids));}return DeveloperResponseDTO.from(developers.save(d));}
+ private boolean duplicate(String email,String phone,Long id){return developers.findByEmail(email).filter(x->!x.getDeveloperId().equals(id)).isPresent()||developers.findByPhoneNumber(phone).filter(x->!x.getDeveloperId().equals(id)).isPresent();}
 }
